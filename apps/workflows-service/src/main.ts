@@ -9,9 +9,17 @@ async function bootstrap() {
 
   app.connectMicroservice<MicroserviceOptions>(
     {
-      transport: Transport.NATS,
+      transport: Transport.RMQ,
       options: {
-        servers: process.env.NATS_URL,
+        urls: [process.env.RABBITMQ_URL || 'amqp://localhost:5672'],
+        queue: 'workflows_service',
+        queueOptions: {
+          durable: true,
+        },
+        socketOptions: {
+          heartbeatIntervalInSeconds: 60,
+          reconnectTimeInSeconds: 5,
+        },
       },
     },
     { inheritAppConfig: true },
@@ -20,4 +28,7 @@ async function bootstrap() {
 
   await app.listen(3001);
 }
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('Failed to start application:', err);
+  process.exit(1);
+});

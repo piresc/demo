@@ -7,7 +7,7 @@ import { UpdateBuildingDto } from './dto/update-building.dto';
 import { Building } from './entities/building.entity';
 import { WORKFLOWS_SERVICE } from '../constants';
 import { ClientProxy } from '@nestjs/microservices';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, timeout } from 'rxjs';
 
 @Injectable()
 export class BuildingsService {
@@ -62,13 +62,23 @@ export class BuildingsService {
   }
 
   async createWorkflow(buildingId: number) {
-    const newWorkflow = await lastValueFrom(
-      this.workflowsService.send('workflows.create', {
-        name: 'My Workflow',
-        buildingId,
-      } as CreateWorkflowDto),
-    );
-    console.log({ newWorkflow });
-    return newWorkflow;
+    try {
+      const newWorkflow = await lastValueFrom(
+        this.workflowsService
+          .send('workflows.create', {
+            name: 'My Workflow',
+            buildingId,
+          } as CreateWorkflowDto)
+          .pipe(
+            timeout(5000), // 5 second timeout
+          ),
+      );
+      console.log({ newWorkflow });
+      return newWorkflow;
+    } catch (error) {
+      console.error('Failed to create workflow:', error);
+      // Don't throw the error, just log it so building creation can continue
+      return null;
+    }
   }
 }
